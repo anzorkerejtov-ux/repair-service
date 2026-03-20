@@ -1,0 +1,4 @@
+node_modules/
+repair.db
+*.log
+.DS_Store

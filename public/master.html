@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Панель мастера - Ремонтная служба</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { color: #333; margin-bottom: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9fa; font-weight: 600; }
+    .status { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .status-new { background: #e3f2fd; color: #1976d2; }
+    .status-assigned { background: #fff3e0; color: #f57c00; }
+    .status-in_progress { background: #e8f5e9; color: #388e3c; }
+    .status-done { background: #c8e6c9; color: #2e7d32; }
+    .status-canceled { background: #ffebee; color: #c62828; }
+    .actions { display: flex; gap: 8px; }
+    .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-success { background: #28a745; color: white; }
+    .btn-primary { background: #007bff; color: white; }
+    .btn:disabled { background: #ccc; cursor: not-allowed; }
+    .nav { text-align: center; margin-top: 20px; }
+    .nav a { color: #007bff; text-decoration: none; margin: 0 10px; }
+    .nav a:hover { text-decoration: underline; }
+    .alert { padding: 12px; border-radius: 6px; margin-bottom: 16px; }
+    .alert-info { background: #d1ecf1; color: #0c5460; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🔧 Панель мастера</h1>
+      <div>
+        <label>Мастер: 
+          <select id="masterSelect"></select>
+        </label>
+      </div>
+    </div>
+    
+    <div class="card">
+      <div id="infoAlert" class="alert alert-info" style="display: none;"></div>
+      
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Клиент</th>
+            <th>Телефон</th>
+            <th>Адрес</th>
+            <th>Проблема</th>
+            <th>Статус</th>
+            <th>Действия</th>
+          </tr>
+        </thead>
+        <tbody id="requestsTable"></tbody>
+      </table>
+    </div>
+    
+    <div class="nav">
+      <a href="/login.html">Вход для работников</a> | 
+      <a href="/dispatcher.html">Панель диспетчера</a> | 
+      <a href="/master.html">Панель мастера</a>
+    </div>
+  </div>
+
+  <script>
+    let masters = [];
+
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      const users = await res.json();
+      masters = users.filter(u => u.role === 'master');
+      
+      const select = document.getElementById('masterSelect');
+      select.innerHTML = masters.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+      select.addEventListener('change', loadMyRequests);
+    }
+
+    async function loadMyRequests() {
+      const userId = document.getElementById('masterSelect').value;
+      const res = await fetch('/api/my-requests', {
+        headers: { 'X-User-Id': userId }
+      });
+      
+      if (res.status === 403) {
+        document.getElementById('requestsTable').innerHTML = '<tr><td colspan="7">Выберите мастера</td></tr>';
+        return;
+      }
+      
+      const requests = await res.json();
+      
+      const tbody = document.getElementById('requestsTable');
+      if (requests.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">Нет заявок</td></tr>';
+        return;
+      }
+      
+      tbody.innerHTML = requests.map(r => `
+        <tr>
+          <td>#${r.id}</td>
+          <td>${escapeHtml(r.clientName)}</td>
+          <td>${escapeHtml(r.phone)}</td>
+          <td>${escapeHtml(r.address)}</td>
+          <td>${escapeHtml(r.problemText)}</td>
+          <td><span class="status status-${r.status}">${translateStatus(r.status)}</span></td>
+          <td class="actions">
+            ${r.status === 'assigned' ? 
+              `<button class="btn btn-success" onclick="startWork(${r.id})">Взять в работу</button>` : ''}
+            ${r.status === 'in_progress' ? 
+              `<button class="btn btn-primary" onclick="completeWork(${r.id})">Завершить</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function translateStatus(status) {
+      const map = {
+        new: 'Новая',
+        assigned: 'Назначена',
+        in_progress: 'В работе',
+        done: 'Завершена',
+        canceled: 'Отменена'
+      };
+      return map[status] || status;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function startWork(id) {
+      const userId = document.getElementById('masterSelect').value;
+      const alert = document.getElementById('infoAlert');
+      
+      try {
+        const res = await fetch(`/api/requests/${id}/start`, {
+          method: 'PATCH',
+          headers: { 'X-User-Id': userId }
+        });
+        
+        if (res.ok) {
+          alert.style.display = 'block';
+          alert.textContent = '✅ Заявка взята в работу';
+          setTimeout(() => alert.style.display = 'none', 3000);
+          loadMyRequests();
+        } else {
+          const err = await res.json();
+          alert.style.display = 'block';
+          alert.textContent = '❌ ' + err.error;
+          if (res.status === 409) {
+            setTimeout(() => {
+              alert.style.display = 'none';
+              loadMyRequests();
+            }, 2000);
+          }
+        }
+      } catch (err) {
+        alert.style.display = 'block';
+        alert.textContent = '❌ Ошибка соединения';
+      }
+    }
+
+    async function completeWork(id) {
+      const userId = document.getElementById('masterSelect').value;
+      
+      try {
+        const res = await fetch(`/api/requests/${id}/complete`, {
+          method: 'PATCH',
+          headers: { 'X-User-Id': userId }
+        });
+        
+        if (res.ok) {
+          loadMyRequests();
+        } else {
+          const err = await res.json();
+          alert('Ошибка: ' + err.error);
+        }
+      } catch (err) {
+        alert('Ошибка соединения');
+      }
+    }
+
+    loadUsers();
+    loadMyRequests();
+  </script>
+</body>
+</html>

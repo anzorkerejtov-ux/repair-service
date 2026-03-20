@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Панель диспетчера - Ремонтная служба</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { color: #333; margin-bottom: 20px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .filters button { padding: 8px 16px; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; }
+    .filters button.active { background: #007bff; color: white; border-color: #007bff; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9fa; font-weight: 600; }
+    .status { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .status-new { background: #e3f2fd; color: #1976d2; }
+    .status-assigned { background: #fff3e0; color: #f57c00; }
+    .status-in_progress { background: #e8f5e9; color: #388e3c; }
+    .status-done { background: #c8e6c9; color: #2e7d32; }
+    .status-canceled { background: #ffebee; color: #c62828; }
+    .actions { display: flex; gap: 8px; }
+    .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-primary { background: #007bff; color: white; }
+    .btn-danger { background: #dc3545; color: white; }
+    .btn:disabled { background: #ccc; cursor: not-allowed; }
+    select { padding: 6px; border-radius: 4px; border: 1px solid #ddd; }
+    .nav { text-align: center; margin-top: 20px; }
+    .nav a { color: #007bff; text-decoration: none; margin: 0 10px; }
+    .nav a:hover { text-decoration: underline; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+    .modal.show { display: flex; }
+    .modal-content { background: white; padding: 24px; border-radius: 8px; max-width: 400px; width: 90%; }
+    .modal-content h3 { margin-bottom: 16px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-actions button { flex: 1; }
+    .btn-secondary { background: #6c757d; color: white; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📋 Панель диспетчера</h1>
+      <div>
+        <label>Диспетчер: 
+          <select id="dispatcherSelect"></select>
+        </label>
+      </div>
+    </div>
+    
+    <div class="card">
+      <div class="filters" id="statusFilters">
+        <button class="active" data-status="">Все</button>
+        <button data-status="new">Новые</button>
+        <button data-status="assigned">Назначенные</button>
+        <button data-status="in_progress">В работе</button>
+        <button data-status="done">Завершённые</button>
+        <button data-status="canceled">Отменённые</button>
+      </div>
+      
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Клиент</th>
+            <th>Телефон</th>
+            <th>Адрес</th>
+            <th>Проблема</th>
+            <th>Статус</th>
+            <th>Мастер</th>
+            <th>Действия</th>
+          </tr>
+        </thead>
+        <tbody id="requestsTable"></tbody>
+      </table>
+    </div>
+    
+    <div class="nav">
+      <a href="/login.html">Вход для работников</a> | 
+      <a href="/dispatcher.html">Панель диспетчера</a> | 
+      <a href="/master.html">Панель мастера</a>
+    </div>
+  </div>
+
+  <div class="modal" id="assignModal">
+    <div class="modal-content">
+      <h3>Назначить мастера</h3>
+      <p id="modalRequestInfo"></p>
+      <div class="form-group" style="margin: 16px 0;">
+        <select id="masterSelect" style="width: 100%; padding: 10px;"></select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+        <button class="btn btn-primary" onclick="confirmAssign()">Назначить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentFilter = '';
+    let currentAssignId = null;
+    let masters = [];
+
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      const users = await res.json();
+      masters = users.filter(u => u.role === 'master');
+      
+      const dispatchers = users.filter(u => u.role === 'dispatcher');
+      const select = document.getElementById('dispatcherSelect');
+      select.innerHTML = dispatchers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      
+      const masterSelect = document.getElementById('masterSelect');
+      masterSelect.innerHTML = masters.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+    }
+
+    async function loadRequests() {
+      const url = currentFilter ? `/api/requests?status=${currentFilter}` : '/api/requests';
+      const res = await fetch(url);
+      const requests = await res.json();
+      
+      const tbody = document.getElementById('requestsTable');
+      tbody.innerHTML = requests.map(r => `
+        <tr>
+          <td>#${r.id}</td>
+          <td>${escapeHtml(r.clientName)}</td>
+          <td>${escapeHtml(r.phone)}</td>
+          <td>${escapeHtml(r.address)}</td>
+          <td>${escapeHtml(r.problemText)}</td>
+          <td><span class="status status-${r.status}">${translateStatus(r.status)}</span></td>
+          <td>${r.assignedToName || '-'}</td>
+          <td class="actions">
+            ${r.status === 'new' || r.status === 'assigned' ? 
+              `<button class="btn btn-primary" onclick="openAssignModal(${r.id})">Назначить</button>` : ''}
+            ${r.status !== 'done' && r.status !== 'canceled' ? 
+              `<button class="btn btn-danger" onclick="cancelRequest(${r.id})">Отменить</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function translateStatus(status) {
+      const map = {
+        new: 'Новая',
+        assigned: 'Назначена',
+        in_progress: 'В работе',
+        done: 'Завершена',
+        canceled: 'Отменена'
+      };
+      return map[status] || status;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    document.getElementById('statusFilters').addEventListener('click', (e) => {
+      if (e.target.tagName === 'BUTTON') {
+        document.querySelectorAll('#statusFilters button').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        currentFilter = e.target.dataset.status;
+        loadRequests();
+      }
+    });
+
+    function openAssignModal(id) {
+      currentAssignId = id;
+      document.getElementById('modalRequestInfo').textContent = `Заявка #${id}`;
+      document.getElementById('assignModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('assignModal').classList.remove('show');
+      currentAssignId = null;
+    }
+
+    async function confirmAssign() {
+      const masterId = document.getElementById('masterSelect').value;
+      if (!currentAssignId || !masterId) return;
+      
+      const userId = document.getElementById('dispatcherSelect').value;
+      
+      try {
+        const res = await fetch(`/api/requests/${currentAssignId}/assign`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'X-User-Id': userId },
+          body: JSON.stringify({ masterId })
+        });
+        
+        if (res.ok) {
+          loadRequests();
+          closeModal();
+        } else {
+          const err = await res.json();
+          alert('Ошибка: ' + err.error);
+        }
+      } catch (err) {
+        alert('Ошибка соединения');
+      }
+    }
+
+    async function cancelRequest(id) {
+      if (!confirm('Отменить заявку #' + id + '?')) return;
+      
+      const userId = document.getElementById('dispatcherSelect').value;
+      
+      try {
+        const res = await fetch(`/api/requests/${id}/cancel`, {
+          method: 'PATCH',
+          headers: { 'X-User-Id': userId }
+        });
+        
+        if (res.ok) {
+          loadRequests();
+        } else {
+          const err = await res.json();
+          alert('Ошибка: ' + err.error);
+        }
+      } catch (err) {
+        alert('Ошибка соединения');
+      }
+    }
+
+    loadUsers();
+    loadRequests();
+  </script>
+</body>
+</html>

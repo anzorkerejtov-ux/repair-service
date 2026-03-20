@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ремонтная служба - Главная</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .container { max-width: 500px; width: 100%; }
+    .card { background: white; border-radius: 16px; padding: 40px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); text-align: center; }
+    h1 { color: #333; margin-bottom: 12px; font-size: 28px; }
+    .subtitle { color: #666; margin-bottom: 32px; font-size: 16px; }
+    .role-buttons { display: flex; flex-direction: column; gap: 16px; }
+    .btn { padding: 18px 24px; border: none; border-radius: 12px; font-size: 18px; cursor: pointer; transition: all 0.3s; font-weight: 600; text-decoration: none; display: block; }
+    .btn-client { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    .btn-client:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(102, 126, 234, 0.5); }
+    .btn-worker { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; }
+    .btn-worker:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(245, 87, 108, 0.5); }
+    .icon { font-size: 48px; margin-bottom: 16px; display: block; }
+    .footer { margin-top: 32px; padding-top: 24px; border-top: 1px solid #eee; }
+    .footer p { color: #999; font-size: 14px; margin-bottom: 8px; }
+    .footer a { color: #667eea; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <span class="icon">🏠</span>
+      <h1>Ремонтная служба</h1>
+      <p class="subtitle">Выберите способ входа</p>
+
+      <div class="role-buttons">
+        <a href="/create-request.html" class="btn btn-client">
+          👤 Я клиент
+          <div style="font-size: 14px; font-weight: 400; margin-top: 4px; opacity: 0.9">Оставить заявку на ремонт</div>
+        </a>
+        <a href="/login.html" class="btn btn-worker">
+          🔧 Я работник
+          <div style="font-size: 14px; font-weight: 400; margin-top: 4px; opacity: 0.9">Вход для диспетчера и мастеров</div>
+        </a>
+      </div>
+
+      <div class="footer">
+        <p>Тестовые учётные данные:</p>
+        <p><strong>dispatcher1 / 123456</strong> — диспетчер</p>
+        <p><strong>master1 / 123456</strong> — мастер</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

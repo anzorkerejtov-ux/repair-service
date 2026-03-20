@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход - Ремонтная служба</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .container { max-width: 400px; width: 100%; }
+    .card { background: white; border-radius: 12px; padding: 32px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+    h1 { color: #333; margin-bottom: 24px; text-align: center; font-size: 24px; }
+    .role-buttons { display: flex; flex-direction: column; gap: 12px; }
+    .btn { padding: 14px 20px; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: all 0.2s; font-weight: 500; }
+    .btn-worker { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; }
+    .btn-worker:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(245, 87, 108, 0.4); }
+    .form { display: none; }
+    .form.show { display: block; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-weight: 500; color: #555; }
+    input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+    input:focus, select:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15); }
+    .btn-submit { width: 100%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin-top: 8px; }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
+    .btn-back { background: #f0f0f0; color: #666; margin-top: 12px; }
+    .btn-back:hover { background: #e0e0e0; }
+    .message { padding: 12px; border-radius: 8px; margin-bottom: 16px; display: none; text-align: center; }
+    .message.error { background: #ffebee; color: #c62828; display: block; }
+    .message.success { background: #e8f5e9; color: #2e7d32; display: block; }
+    .hint { font-size: 12px; color: #999; margin-top: 16px; text-align: center; }
+    .back-home { display: block; text-align: center; margin-top: 20px; color: white; text-decoration: none; font-size: 14px; }
+    .back-home:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1 id="title">🔐 Вход в систему</h1>
+      
+      <div id="message" class="message"></div>
+      
+      <!-- Форма входа для работников -->
+      <div class="form show" id="workerForm">
+        <div class="form-group">
+          <label for="username">Логин</label>
+          <input type="text" id="username" placeholder="Введите логин">
+        </div>
+        <div class="form-group">
+          <label for="password">Пароль</label>
+          <input type="password" id="password" placeholder="Введите пароль">
+        </div>
+        <button class="btn btn-submit" onclick="login()">Войти</button>
+      </div>
+
+      <div class="hint" id="hint">
+        Тестовые учётные данные:<br>
+        <strong>dispatcher1 / 123456</strong> — диспетчер<br>
+        <strong>master1 / 123456</strong> — мастер
+      </div>
+    </div>
+    <a href="/" class="back-home">← На главную</a>
+  </div>
+
+  <script>
+    async function login() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const msg = document.getElementById('message');
+
+      if (!username || !password) {
+        msg.className = 'message error';
+        msg.textContent = 'Введите логин и пароль';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          msg.className = 'message success';
+          msg.textContent = '✅ Вход успешен! Перенаправление...';
+          setTimeout(() => {
+            if (data.role === 'dispatcher') {
+              window.location.href = '/dispatcher.html';
+            } else if (data.role === 'master') {
+              window.location.href = '/master.html';
+            }
+          }, 500);
+        } else {
+          msg.className = 'message error';
+          msg.textContent = '❌ ' + data.error;
+        }
+      } catch (err) {
+        msg.className = 'message error';
+        msg.textContent = '❌ Ошибка соединения';
+      }
+    }
+  </script>
+</body>
+</html>
